@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COD Custom Calendar Booking — Implementation Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-base: #0a0a0c;
+    --bg-card: #14141a;
+    --bg-card-hover: #1c1c24;
+    --bg-code: #0d0d11;
+    --border: #26262e;
+    --border-gold: rgba(200,169,110,0.35);
+    --text-primary: #f4f1ea;
+    --text-secondary: #b4b0a8;
+    --text-muted: #76726a;
+    --gold: #c8a96e;
+    --gold-light: #e0c890;
+    --green: #6ec88a;
+    --red: #e87b7b;
+    --blue: #7ba9e8;
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Outfit', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-weight: 300;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .ambient { position: fixed; border-radius: 50%; filter: blur(120px); opacity: 0.12; pointer-events: none; z-index: 0; }
+  .ambient-1 { width: 500px; height: 500px; background: var(--gold); top: -150px; right: -100px; }
+  .ambient-2 { width: 400px; height: 400px; background: #4a6fa5; bottom: 10%; left: -150px; opacity: 0.08; }
+
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* Header */
+  header { padding: 80px 0 50px; text-align: center; border-bottom: 1px solid var(--border); }
+  .logo { font-family: var(--font-body); font-weight: 600; letter-spacing: 0.22em; font-size: 0.78rem; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 28px; }
+  .logo span { color: var(--gold); font-style: italic; font-weight: 400; text-transform: lowercase; letter-spacing: 0; }
+  header h1 { font-family: var(--font-display); font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 600; line-height: 1.1; margin-bottom: 18px; }
+  header h1 em { color: var(--gold); font-style: italic; }
+  header .sub { font-size: 1.05rem; color: var(--text-secondary); max-width: 560px; margin: 0 auto; font-weight: 300; }
+  .meta-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+  .pill { font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-secondary); background: var(--bg-card); border: 1px solid var(--border); padding: 6px 13px; border-radius: 100px; }
+  .pill b { color: var(--gold); font-weight: 500; }
+
+  /* TOC */
+  nav.toc { margin: 44px 0; padding: 26px 28px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; }
+  nav.toc h2 { font-family: var(--font-body); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin-bottom: 16px; }
+  nav.toc ol { list-style: none; counter-reset: toc; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; }
+  nav.toc li { counter-increment: toc; }
+  nav.toc a { color: var(--text-secondary); text-decoration: none; font-size: 0.92rem; display: flex; gap: 11px; align-items: baseline; padding: 5px 0; transition: color 0.2s; }
+  nav.toc a:hover { color: var(--gold); }
+  nav.toc a::before { content: counter(toc, decimal-leading-zero); font-family: var(--font-mono); font-size: 0.72rem; color: var(--gold); opacity: 0.7; }
+
+  /* Sections */
+  section { padding: 50px 0; border-bottom: 1px solid var(--border); }
+  section:last-of-type { border-bottom: none; }
+  .sec-num { font-family: var(--font-mono); font-size: 0.78rem; color: var(--gold); letter-spacing: 0.1em; margin-bottom: 10px; }
+  h2.sec-title { font-family: var(--font-display); font-size: 1.85rem; font-weight: 600; margin-bottom: 8px; line-height: 1.2; }
+  h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 500; margin: 32px 0 12px; color: var(--text-primary); }
+  h4 { font-size: 0.95rem; font-weight: 600; margin: 22px 0 8px; color: var(--gold-light); letter-spacing: 0.01em; }
+  p { margin-bottom: 14px; color: var(--text-secondary); }
+  p.lead { font-size: 1.08rem; color: var(--text-primary); font-weight: 300; }
+  strong { color: var(--text-primary); font-weight: 500; }
+  a.link { color: var(--gold); text-decoration: none; border-bottom: 1px solid var(--border-gold); }
+  a.link:hover { border-color: var(--gold); }
+
+  ul, ol.steps { margin: 0 0 16px; padding-left: 4px; list-style: none; }
+  ul li { position: relative; padding-left: 22px; margin-bottom: 9px; color: var(--text-secondary); }
+  ul li::before { content: ''; position: absolute; left: 4px; top: 11px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+  ol.steps { counter-reset: step; }
+  ol.steps > li { counter-increment: step; position: relative; padding-left: 44px; margin-bottom: 16px; color: var(--text-secondary); min-height: 30px; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-gold); color: var(--gold); font-family: var(--font-mono); font-size: 0.82rem; display: flex; align-items: center; justify-content: center; font-weight: 500; }
+
+  /* Code */
+  pre { background: var(--bg-code); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; overflow-x: auto; margin: 16px 0; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.6; }
+  pre code { color: #d4d0c8; }
+  code.inline { font-family: var(--font-mono); font-size: 0.84em; background: var(--bg-card); border: 1px solid var(--border); padding: 2px 7px; border-radius: 6px; color: var(--gold-light); }
+  .tok-key { color: var(--blue); }
+  .tok-str { color: var(--green); }
+  .tok-com { color: var(--text-muted); font-style: italic; }
+  .tok-fn { color: var(--gold-light); }
+  .tok-kw { color: #c98ad8; }
+
+  /* Cards / callouts */
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: 22px 0; }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .card .ic { font-size: 1.4rem; margin-bottom: 10px; }
+  .card h4 { margin: 0 0 6px; color: var(--text-primary); font-size: 0.98rem; }
+  .card p { font-size: 0.85rem; margin: 0; }
+
+  .callout { border-radius: 12px; padding: 16px 20px; margin: 18px 0; border: 1px solid var(--border); background: var(--bg-card); display: flex; gap: 13px; }
+  .callout .ic { flex-shrink: 0; font-size: 1.1rem; line-height: 1.5; }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .callout.tip { border-color: rgba(110,200,138,0.3); background: rgba(110,200,138,0.05); }
+  .callout.warn { border-color: rgba(232,123,123,0.3); background: rgba(232,123,123,0.05); }
+  .callout.info { border-color: rgba(123,169,232,0.3); background: rgba(123,169,232,0.05); }
+
+  /* Flow diagram */
+  .flow { display: flex; flex-direction: column; gap: 0; margin: 24px 0; }
+  .flow-step { display: flex; align-items: flex-start; gap: 16px; position: relative; padding-bottom: 24px; }
+  .flow-step:last-child { padding-bottom: 0; }
+  .flow-step::before { content: ''; position: absolute; left: 19px; top: 40px; bottom: -4px; width: 2px; background: linear-gradient(var(--border-gold), transparent); }
+  .flow-step:last-child::before { display: none; }
+  .flow-dot { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-gold); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; z-index: 1; }
+  .flow-body { padding-top: 7px; }
+  .flow-body strong { display: block; color: var(--text-primary); margin-bottom: 2px; }
+  .flow-body span { font-size: 0.88rem; color: var(--text-muted); }
+
+  /* Error table */
+  .err-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; }
+  .err-item .e-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .err-item .e-code { font-family: var(--font-mono); font-size: 0.78rem; background: rgba(232,123,123,0.12); color: var(--red); border: 1px solid rgba(232,123,123,0.3); padding: 3px 9px; border-radius: 6px; }
+  .err-item .e-title { font-weight: 500; color: var(--text-primary); font-size: 0.95rem; }
+  .err-item p { font-size: 0.88rem; margin: 0; }
+  .err-item .fix { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.88rem; }
+  .err-item .fix b { color: var(--green); }
+
+  table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); }
+  th { color: var(--gold); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  td { color: var(--text-secondary); }
+  td code { font-family: var(--font-mono); font-size: 0.84em; color: var(--gold-light); }
+
+  footer { padding: 50px 0 70px; text-align: center; color: var(--text-muted); font-size: 0.82rem; }
+  footer .gold { color: var(--gold); }
+
+  @media (max-width: 700px) {
+    nav.toc ol { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+    header { padding: 56px 0 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+
+<div class="wrap">
+
+  <header>
+    <div class="logo">CLIENTS <span>on</span> DEMAND</div>
+    <h1>Custom Calendar Booking<br><em>Implementation Guide</em></h1>
+    <p class="sub">How the multi-step application form pulls live GoHighLevel availability and books appointments through a secure Cloudflare Worker — start to finish.</p>
+    <div class="meta-row">
+      <span class="pill"><b>Stack:</b> HTML · Cloudflare Worker · GHL API v2</span>
+      <span class="pill"><b>Form:</b> application_cod.html</span>
+      <span class="pill"><b>Worker:</b> cod-cus-cal</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#overview">Overview &amp; Architecture</a></li>
+      <li><a href="#components">The Three Components</a></li>
+      <li><a href="#flow">End-to-End User Flow</a></li>
+      <li><a href="#worker">The Cloudflare Worker</a></li>
+      <li><a href="#ghl-setup">GHL Setup &amp; API Key</a></li>
+      <li><a href="#booking">The Two-Step Booking</a></li>
+      <li><a href="#frontend">Frontend Form Changes</a></li>
+      <li><a href="#errors">Errors We Hit &amp; Fixes</a></li>
+      <li><a href="#config">Config Reference</a></li>
+      <li><a href="#deploy">Deploying Changes</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section id="overview">
+    <div class="sec-num">01</div>
+    <h2 class="sec-title">Overview &amp; Architecture</h2>
+    <p class="lead">We merged a standalone calendar page into the application form as a 5th step, so applicants pick a time and book a call <strong>inline</strong> — no redirect, real GHL availability, real appointments.</p>
+    <p>The core challenge: GHL's calendar API requires a secret API key. We can't put that key in the browser (anyone could steal it). The solution is a <strong>Cloudflare Worker</strong> that sits between the form and GHL — the browser talks to the worker, the worker holds the key and talks to GHL.</p>
+
+    <pre><code>┌──────────────┐      ┌──────────────────┐      ┌─────────────┐
+│   Browser    │ ───► │ Cloudflare Worker│ ───► │  GHL API    │
+│ (the form)   │ ◄─── │   (cod-cus-cal)  │ ◄─── │  (v2)       │
+└──────────────┘      └──────────────────┘      └─────────────┘
+   public, no key       holds GHL_API_KEY          calendar +
+                        as a secret                contacts</code></pre>
+
+    <div class="callout info">
+      <span class="ic">🔑</span>
+      <p><strong>Why a proxy?</strong> The GHL API key never leaves the server. The browser only ever talks to the worker, which adds the key on every GHL request. The key lives as an encrypted Cloudflare <em>Secret</em>, never in the HTML.</p>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="components">
+    <div class="sec-num">02</div>
+    <h2 class="sec-title">The Three Components</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="ic">📝</div>
+        <h4>The Form</h4>
+        <p><code class="inline">application_cod.html</code> — a 5-step application. Steps 1–4 collect info; step 5 is the inline calendar.</p>
+      </div>
+      <div class="card">
+        <div class="ic">⚡</div>
+        <h4>The Worker</h4>
+        <p><code class="inline">cod-cus-cal</code> on Cloudflare — proxies slot lookups and creates bookings, hiding the API key.</p>
+      </div>
+      <div class="card">
+        <div class="ic">🎯</div>
+        <h4>GoHighLevel</h4>
+        <p>Holds the calendar &amp; contacts. A webhook captures the lead at step 4; the API books the call at step 5.</p>
+      </div>
+    </div>
+
+    <h3>Two ways data reaches GHL</h3>
+    <ul>
+      <li><strong>Webhook (step 4):</strong> When contact info is submitted, the form fires a GHL webhook to create/update the contact with <code class="inline">lead_status: "Partial Fill"</code>. This happens even if they never book.</li>
+      <li><strong>API via Worker (step 5):</strong> When they confirm a time slot, the worker creates the real appointment and links it to the contact.</li>
+    </ul>
+  </section>
+
+  <!-- 3 -->
+  <section id="flow">
+    <div class="sec-num">03</div>
+    <h2 class="sec-title">End-to-End User Flow</h2>
+    <div class="flow">
+      <div class="flow-step">
+        <div class="flow-dot">1</div>
+        <div class="flow-body"><strong>Steps 1–3 — Qualify</strong><span>Role/category, what they help with, decision style. Saved to a localStorage draft as they go.</span></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-dot">2</div>
+        <div class="flow-body"><strong>Step 4 — Contact info → Webhook fires</strong><span>Full name (split into first/last), email, phone. On submit, a GHL webhook captures the lead as "Partial Fill".</span></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-dot">3</div>
+        <div class="flow-body"><strong>Step 5 loads — Fetch available dates</strong><span>Header swaps to "Pick Your Time". Worker range-query greys out dates with no availability.</span></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-dot">4</div>
+        <div class="flow-body"><strong>Pick a date → Fetch time slots</strong><span>Worker returns that day's open slots as <code class="inline">{label, iso}</code> pairs. The ISO is stored for booking.</span></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-dot">5</div>
+        <div class="flow-body"><strong>Confirm → Worker books the call</strong><span>Worker upserts the contact, then creates the appointment on that contact. Success screen shows.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="worker">
+    <div class="sec-num">04</div>
+    <h2 class="sec-title">The Cloudflare Worker</h2>
+    <p>One worker handles three jobs based on the request:</p>
+    <table>
+      <thead><tr><th>Request</th><th>Purpose</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET ?date=…</code></td><td>Time slots for one date</td><td><code>{ slots: [{label, iso}] }</code></td></tr>
+        <tr><td><code>GET ?start=…&amp;end=…</code></td><td>Which dates have availability</td><td><code>{ available: ["2026-…"] }</code></td></tr>
+        <tr><td><code>POST</code> (JSON body)</td><td>Create the appointment</td><td><code>{ success, appointmentId }</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Timezone-safe slot fetching</h3>
+    <p>GHL's free-slots endpoint wants <strong>epoch milliseconds</strong>, not date strings. And early-morning slots can land on the "wrong" UTC day for non-US timezones. We solve both with a <strong>±14-hour buffer</strong> on the query, then filter results back to the requested local date using the <code class="inline">en-CA</code> locale (which formats as <code class="inline">YYYY-MM-DD</code>):</p>
+    <pre><code><span class="tok-kw">const</span> bufferMs = <span class="tok-str">14 * 60 * 60 * 1000</span>;
+<span class="tok-kw">const</span> startMs  = <span class="tok-kw">new</span> <span class="tok-fn">Date</span>(startDate + <span class="tok-str">'T00:00:00.000Z'</span>).<span class="tok-fn">getTime</span>() - bufferMs;
+<span class="tok-kw">const</span> endMs    = <span class="tok-kw">new</span> <span class="tok-fn">Date</span>(endDate   + <span class="tok-str">'T23:59:59.999Z'</span>).<span class="tok-fn">getTime</span>() + bufferMs;
+
+<span class="tok-com">// keep only slots whose LOCAL date matches the one requested</span>
+.<span class="tok-fn">filter</span>(iso =&gt; <span class="tok-kw">new</span> <span class="tok-fn">Date</span>(iso).<span class="tok-fn">toLocaleDateString</span>(<span class="tok-str">'en-CA'</span>, { timeZone }) === date)</code></pre>
+
+    <div class="callout tip">
+      <span class="ic">💡</span>
+      <p>For single-date slot lookups we actually query <strong>day-before → day-after</strong>, then filter. GHL sometimes returns an empty object for a too-narrow 24-hour window — widening the request fixed missing slots.</p>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="ghl-setup">
+    <div class="sec-num">05</div>
+    <h2 class="sec-title">GHL Setup &amp; API Key</h2>
+    <p>This was the trickiest part. The booking API needs a <strong>Private Integration token</strong> (prefix <code class="inline">pit-</code>) with write scopes — <em>not</em> a legacy API key.</p>
+
+    <h3>Creating the Private Integration</h3>
+    <ol class="steps">
+      <li>In GHL, switch into the <strong>sub-account</strong> (the location, not the agency).</li>
+      <li>Go to <strong>Settings → Integrations → Private Integrations</strong>.</li>
+      <li>Click <strong>Create New Integration</strong> (requires Admin role + a valid payment method on the account).</li>
+      <li>Enable these scopes:</li>
+    </ol>
+    <table>
+      <thead><tr><th>Scope</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><code>calendars.readonly</code></td><td>Read calendar config</td></tr>
+        <tr><td><code>calendars/events.readonly</code></td><td>Read free slots</td></tr>
+        <tr><td><code>calendars/events.write</code></td><td>Create the appointment</td></tr>
+        <tr><td><code>contacts.write</code></td><td>Upsert the contact (step 1 of booking)</td></tr>
+        <tr><td><code>contacts.readonly</code></td><td>Look up the contact</td></tr>
+      </tbody>
+    </table>
+    <ol class="steps" start="5" style="counter-reset: step 4;">
+      <li>Copy the generated <code class="inline">pit-…</code> token (shown once).</li>
+      <li>In Cloudflare → worker → <strong>Settings → Variables and Secrets</strong>, set <code class="inline">GHL_API_KEY</code> to this token (encrypted) and <strong>Deploy</strong>.</li>
+    </ol>
+
+    <div class="callout warn">
+      <span class="ic">⚠️</span>
+      <p><strong>Why slots worked but booking didn't:</strong> GHL's free-slots endpoint is permissive and returns data even with a weak key. The appointments endpoint strictly validates the token — that's why a wrong/legacy key gave <code class="inline">401 Invalid JWT</code> only on booking.</p>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section id="booking">
+    <div class="sec-num">06</div>
+    <h2 class="sec-title">The Two-Step Booking</h2>
+    <p>The v2 appointments API <strong>will not accept raw name/email</strong> — it needs a <code class="inline">contactId</code>. So the worker does two calls:</p>
+
+    <h4>Step 1 — Upsert the contact</h4>
+    <p>"Upsert" = update-if-exists, insert-if-not, matched by email. This finds the contact the step-4 webhook already created (or makes one) and returns its ID — no duplicates.</p>
+    <pre><code><span class="tok-kw">POST</span> /contacts/upsert
+{
+  <span class="tok-key">locationId</span>: LOCATION_ID,
+  <span class="tok-key">firstName</span>, <span class="tok-key">lastName</span>, <span class="tok-key">name</span>, <span class="tok-key">email</span>, <span class="tok-key">phone</span>
+}
+<span class="tok-com">// → { contact: { id: "abc123…" } }</span></code></pre>
+
+    <h4>Step 2 — Create the appointment</h4>
+    <pre><code><span class="tok-kw">POST</span> /calendars/events/appointments
+{
+  <span class="tok-key">calendarId</span>, <span class="tok-key">locationId</span>, <span class="tok-key">contactId</span>,   <span class="tok-com">// ← the ID from step 1</span>
+  <span class="tok-key">startTime</span>: iso,
+  <span class="tok-key">endTime</span>:   iso + 30min,
+  <span class="tok-key">selectedTimezone</span>: timezone,
+  <span class="tok-key">appointmentStatus</span>: <span class="tok-str">'confirmed'</span>,
+  <span class="tok-key">toNotify</span>: <span class="tok-kw">true</span>,
+  <span class="tok-key">ignoreDateRange</span>: <span class="tok-kw">true</span>
+}</code></pre>
+
+    <div class="callout info">
+      <span class="ic">⏱️</span>
+      <p>Because the user spends several seconds picking a date and time, the webhook contact almost always exists by confirm time — but upsert makes the booking resilient even if it doesn't.</p>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section id="frontend">
+    <div class="sec-num">07</div>
+    <h2 class="sec-title">Frontend Form Changes</h2>
+    <ul>
+      <li><strong>Merged step 5</strong> as <code class="inline">data-step="4"</code> with a 5-dot progress indicator.</li>
+      <li><strong>Header swap:</strong> entering step 5 changes the title to "Pick Your Time" and hides the trust badge; going back restores them.</li>
+      <li><strong>Name split:</strong> a single "Full Name" field is split on whitespace into <code class="inline">first_name</code> / <code class="inline">last_name</code> for the webhook.</li>
+      <li><strong>lead_status:</strong> <code class="inline">"Partial Fill"</code> added to the webhook payload on step-4 submit.</li>
+      <li><strong>Available-date pre-fetch:</strong> a range query greys out empty days; first open day auto-selects.</li>
+      <li><strong>renderTimeSlots</strong> accepts both plain strings (mock) and <code class="inline">{label, iso}</code> objects (live API).</li>
+      <li><strong>Timezone-safe dates:</strong> uses local <code class="inline">getFullYear/Month/Date</code> instead of <code class="inline">toISOString()</code> to avoid day-shift in UTC+ zones.</li>
+      <li><strong>Clean success screen:</strong> on "You're Booked", the header + step indicator are hidden.</li>
+    </ul>
+
+    <div class="callout warn">
+      <span class="ic">🐛</span>
+      <p><strong>The <code class="inline">t.split is not a function</code> bug:</strong> the live page had an <em>older</em> <code class="inline">renderTimeSlots</code> that expected plain strings, but the worker returns objects. Calling <code class="inline">.split()</code> on an object crashed it. Fix = upload the updated HTML that handles both formats.</p>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section id="errors">
+    <div class="sec-num">08</div>
+    <h2 class="sec-title">Errors We Hit &amp; Fixes</h2>
+
+    <div class="err-item">
+      <div class="e-head"><span class="e-code">422</span><span class="e-title">"startDate must be a number"</span></div>
+      <p>GHL free-slots wants epoch milliseconds, not <code class="inline">YYYY-MM-DD</code>.</p>
+      <div class="fix"><b>Fix:</b> convert dates with <code class="inline">.getTime()</code> before sending.</div>
+    </div>
+
+    <div class="err-item">
+      <div class="e-head"><span class="e-title">Missing early-morning slots</span></div>
+      <p><code class="inline">toISOString()</code> shifts to UTC, dropping a day for UTC+ timezones.</p>
+      <div class="fix"><b>Fix:</b> ±14h buffer on the query + filter by <code class="inline">en-CA</code> local date.</div>
+    </div>
+
+    <div class="err-item">
+      <div class="e-head"><span class="e-title">Slots fetched but none rendered</span></div>
+      <p>Old live HTML's <code class="inline">renderTimeSlots</code> ran <code class="inline">"obj".split()</code> → <code class="inline">TypeError</code>.</p>
+      <div class="fix"><b>Fix:</b> handle both string and <code class="inline">{label, iso}</code> shapes; re-upload HTML.</div>
+    </div>
+
+    <div class="err-item">
+      <div class="e-head"><span class="e-code">401</span><span class="e-title">"Invalid JWT" (only on booking)</span></div>
+      <p>The API key lacked write access / wasn't a Private Integration token.</p>
+      <div class="fix"><b>Fix:</b> create a <code class="inline">pit-</code> Private Integration key with calendar + contact write scopes.</div>
+    </div>
+
+    <div class="err-item">
+      <div class="e-head"><span class="e-code">422</span><span class="e-title">"Invalid contact details"</span></div>
+      <p>Appointments API needs a <code class="inline">contactId</code>, not raw name/email.</p>
+      <div class="fix"><b>Fix:</b> upsert the contact first, then book with the returned <code class="inline">contactId</code>.</div>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section id="config">
+    <div class="sec-num">09</div>
+    <h2 class="sec-title">Config Reference</h2>
+    <p>Values are redacted here — substitute your own from GHL and Cloudflare.</p>
+    <table>
+      <thead><tr><th>Name</th><th>Where</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>GHL_CALENDAR_ID</code></td><td>HTML + Worker</td><td><code>YOUR_CALENDAR_ID</code></td></tr>
+        <tr><td><code>LOCATION_ID</code></td><td>Worker</td><td><code>YOUR_LOCATION_ID</code></td></tr>
+        <tr><td><code>SLOTS_PROXY_URL</code></td><td>HTML</td><td><code>https://YOUR-WORKER.workers.dev</code></td></tr>
+        <tr><td><code>GHL_WEBHOOK_URL</code></td><td>HTML</td><td><code>YOUR_GHL_WEBHOOK_URL</code></td></tr>
+        <tr><td><code>GHL_API_KEY</code></td><td>Worker Secret</td><td><code>pit-…</code> (never in HTML)</td></tr>
+        <tr><td><code>ALLOWED_ORIGIN</code></td><td>Worker var</td><td><code>https://yourdomain.com</code> or <code>*</code></td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn">
+      <span class="ic">🔒</span>
+      <p><code class="inline">GHL_API_KEY</code> belongs <strong>only</strong> in Cloudflare's encrypted Secrets — never commit it to HTML or git. The HTML's <code class="inline">GHL_API_KEY</code> constant is intentionally left blank.</p>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section id="deploy">
+    <div class="sec-num">10</div>
+    <h2 class="sec-title">Deploying Changes</h2>
+    <h4>Updating the form</h4>
+    <ol class="steps">
+      <li>Edit <code class="inline">application_cod.html</code> locally.</li>
+      <li>Upload it to wherever the page is hosted, replacing the old file.</li>
+      <li>Hard-refresh the live page to confirm.</li>
+    </ol>
+    <h4>Updating the worker</h4>
+    <ol class="steps">
+      <li>Cloudflare → Workers &amp; Pages → <code class="inline">cod-cus-cal</code> → <strong>Edit Code</strong>.</li>
+      <li>Paste the full <code class="inline">cloudflare-worker-slots.js</code> contents, replacing everything.</li>
+      <li>Click <strong>Deploy</strong>.</li>
+      <li>Test a booking; check <strong>Logs</strong> — each step logs its own response.</li>
+    </ol>
+    <div class="callout tip">
+      <span class="ic">📊</span>
+      <p><strong>Reading the logs:</strong> a successful booking shows <code class="inline">contact upsert response 200</code> then <code class="inline">booking response 200/201</code>. Failures report which step failed (<code class="inline">step: "contact"</code> vs <code class="inline">"appointment"</code>).</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>Clients on Demand — Custom Calendar Booking · Built with a <span class="gold">Cloudflare Worker + GHL API v2</span></p>
+    <p style="margin-top:6px;opacity:0.6;">Implementation guide · generated for internal reference</p>
+  </footer>
+
+</div>
+</body>
+</html>
